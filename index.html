@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>CardWallet — Le tue Carte Fedeltà</title>
+
+  <!-- Librerie esterne via CDN per Barcode, QR e Scansione Fotocamera -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #151f32;
+      --surface-elevated: #1e293b;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --success: #10b981;
+      --radius: 18px;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-elevated: #f8fafc;
+      --border: rgba(15, 23, 42, 0.09);
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    /* Header */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
+    }
+
+    .header-inner {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 18px;
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand span {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.15s;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .icon-btn svg {
+      width: 19px;
+      height: 19px;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 16px 16px 100px;
+    }
+
+    /* Search & Filter */
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 14px;
+      width: 18px;
+      height: 18px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 12px 14px 12px 42px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-box input:focus {
+      border-color: var(--accent);
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+
+    .filter-pills::-webkit-scrollbar {
+      display: none;
+    }
+
+    .pill {
+      white-space: nowrap;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Cards Grid */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .loyalty-card {
+      position: relative;
+      border-radius: var(--radius);
+      padding: 18px;
+      color: #fff;
+      cursor: pointer;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 168px;
+      user-select: none;
+    }
+
+    .loyalty-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 88% 12%, rgba(255,255,255,0.22), transparent 52%);
+      pointer-events: none;
+    }
+
+    .loyalty-card:active {
+      transform: scale(0.98);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      position: relative;
+      z-index: 1;
+    }
+
+    .card-name {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    }
+
+    .card-category {
+      font-size: 11px;
+      font-weight: 600;
+      opacity: 0.88;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-top: 2px;
+    }
+
+    .fav-btn {
+      background: rgba(255,255,255,0.18);
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      color: #fff;
+      backdrop-filter: blur(4px);
+    }
+
+    .fav-btn.is-fav {
+      color: #fde047;
+    }
+
+    .card-bottom {
+      position: relative;
+      z-index: 1;
+      margin-top: 22px;
+    }
+
+    .card-code-preview {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      opacity: 0.92;
+      margin-bottom: 10px;
+    }
+
+    .card-points-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .points-bar-bg {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.25);
+      overflow: hidden;
+    }
+
+    .points-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #fff;
+      transition: width 0.3s ease;
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 56px 20px;
+      border: 1.5px dashed var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      margin-top: 10px;
+    }
+
+    .empty-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 20px;
+      background: var(--surface-elevated);
+      display: grid;
+      place-items: center;
+      margin: 0 auto 16px;
+      color: var(--accent);
+    }
+
+    .empty-state h2 {
+      margin: 0 0 8px;
+      font-size: 19px;
+    }
+
+    .empty-state p {
+      margin: 0 0 22px;
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1.5;
+      max-width: 340px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 18px;
+      border-radius: 13px;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s, opacity 0.15s, background 0.15s;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--surface-elevated); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(239, 68, 68, 0.14); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.28); }
+    .btn-full { width: 100%; }
+
+    /* FAB */
+    .fab {
+      position: fixed;
+      right: 20px;
+      bottom: 22px;
+      z-index: 45;
+      width: 58px;
+      height: 58px;
+      border-radius: 18px;
+      border: none;
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      color: #fff;
+      box-shadow: 0 10px 26px rgba(59, 130, 246, 0.45);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+
+    .fab:active { transform: scale(0.92); }
+    .fab svg { width: 26px; height: 26px; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    @media (min-width: 600px) {
+      .modal-backdrop {
+        align-items: center;
+        padding: 20px;
+      }
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px 24px 0 0;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      animation: slideUp 0.22s ease;
+    }
+
+    @media (min-width: 600px) {
+      .modal {
+        border-radius: 24px;
+      }
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    /* Form */
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      font-size: 15px;
+      outline: none;
+    }
+
+    .form-control:focus {
+      border-color: var(--accent);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .preset-chip {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .color-palette {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .color-swatch {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s;
+    }
+
+    .color-swatch.selected {
+      border-color: var(--text);
+      transform: scale(1.12);
+    }
+
+    .code-input-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Fullscreen Cash Register / Detail View */
+    .barcode-stage {
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 18px;
+      padding: 20px 14px;
+      text-align: center;
+      margin: 14px 0;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,0.06);
+    }
+
+    .barcode-stage svg {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .qrcode-box {
+      display: flex;
+      justify-content: center;
+      padding: 8px 0;
+    }
+
+    .barcode-number {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      margin-top: 8px;
+      color: #0f172a;
+    }
+
+    .points-panel {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin: 14px 0;
+    }
+
+    .points-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .points-big {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .points-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .pts-btn {
+      padding: 7px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pts-btn.plus { color: var(--success); }
+    .pts-btn.minus { color: var(--danger); }
+
+    /* Scanner */
+    #scanner-reader {
+      width: 100%;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #000;
+      min-height: 220px;
+    }
+
+    .scanner-note {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      margin: 10px 0 12px;
+      background: var(--surface-elevated);
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 92px;
+      transform: translateX(-50%) translateY(16px);
+      background: #1e293b;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 120;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">C</div>
+        <div>
+          <h1>CardWallet</h1>
+          <span id="card-count-label">0 carte salvate</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="btn-export" title="Esporta backup JSON" aria-label="Esporta backup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-import" title="Importa backup JSON" aria-label="Importa backup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </button>
+        <input type="file" id="import-file-input" accept=".json" hidden />
+        <button class="icon-btn" id="btn-theme" title="Cambia tema" aria-label="Cambia tema">
+          <svg id="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="container">
+    <div class="controls" id="controls-bar" style="display:none;">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" id="search-input" placeholder="Cerca negozio, categoria o note..." />
+      </div>
+      <div class="filter-pills" id="filter-pills">
+        <button class="pill active" data-filter="all">Tutte</button>
+        <button class="pill" data-filter="fav">★ Preferite</button>
+        <button class="pill" data-filter="Supermercato">Supermercati</button>
+        <button class="pill" data-filter="Sport">Sport</button>
+        <button class="pill" data-filter="Casa">Casa</button>
+        <button class="pill" data-filter="Altro">Altro</button>
+      </div>
+    </div>
+
+    <div id="cards-grid" class="cards-grid"></div>
+
+    <div id="empty-state" class="empty-state" style="display:none;">
+      <div class="empty-icon">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+      </div>
+      <h2>Il tuo portafoglio è vuoto</h2>
+      <p>Aggiungi la tua prima carta fedeltà (Coop, MD, Decathlon, Esselunga, ecc.) digitando il codice o scansionandolo con la fotocamera.</p>
+      <button class="btn btn-primary" onclick="openFormModal()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Aggiungi la prima carta
+      </button>
+    </div>
+  </main>
+
+  <!-- Floating Add Button -->
+  <button class="fab" onclick="openFormModal()" title="Nuova carta" aria-label="Nuova carta">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+  </button>
+
+  <!-- Modal: Add / Edit Card -->
+  <div class="modal-backdrop" id="form-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="form-modal-title">Nuova Carta Fedeltà</h2>
+        <button class="icon-btn" onclick="closeModal('form-modal')" aria-label="Chiudi">✕</button>
+      </div>
+
+      <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px;letter-spacing:0.04em;">Preset rapidi (colore e categoria)</div>
+      <div class="preset-chips" id="preset-chips"></div>
+
+      <form id="card-form">
+        <input type="hidden" id="card-id" />
+        <div class="form-group">
+          <label for="card-name">Nome negozio *</label>
+          <input class="form-control" id="card-name" required placeholder="Es. Coop, MD, Decathlon..." />
+        </div>
+
+        <div class="form-group">
+          <label for="card-code">Numero / Codice a barre *</label>
+          <div class="code-input-group">
+            <input class="form-control" id="card-code" required placeholder="Es. 2001234567890" />
+            <button type="button" class="btn btn-secondary" onclick="openScannerModal()" title="Scansiona con fotocamera">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="card-format">Formato codice</label>
+            <select class="form-control" id="card-format">
+              <option value="CODE128">CODE 128 (Auto)</option>
+              <option value="EAN13">EAN-13</option>
+              <option value="EAN8">EAN-8</option>
+              <option value="QR">QR Code</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="card-category">Categoria</label>
+            <select class="form-control" id="card-category">
+              <option value="Supermercato">Supermercato</option>
+              <option value="Sport">Sport</option>
+              <option value="Casa">Casa</option>
+              <option value="Abbigliamento">Abbigliamento</option>
+              <option value="Farmacia">Farmacia</option>
+              <option value="Altro">Altro</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="card-points">Punti attuali</label>
+            <input class="form-control" id="card-points" type="number" min="0" value="0" />
+          </div>
+          <div class="form-group">
+            <label for="card-goal">Obiettivo punti</label>
+            <input class="form-control" id="card-goal" type="number" min="0" value="1000" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Colore carta</label>
+          <div class="color-palette" id="color-palette"></div>
+        </div>
+
+        <div class="form-group">
+          <label for="card-notes">Note (facoltative)</label>
+          <textarea class="form-control" id="card-notes" rows="2" placeholder="Es. Intestata a..., scadenza punti..."></textarea>
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:18px;">
+          <button type="button" class="btn btn-secondary" style="flex:1;" onclick="closeModal('form-modal')">Annulla</button>
+          <button type="submit" class="btn btn-primary" style="flex:2;">Salva carta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Card Detail / Cash Register View -->
+  <div class="modal-backdrop" id="detail-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="detail-name">Carta</h2>
+          <div id="detail-category" style="font-size:12px;color:var(--text-muted);font-weight:600;"></div>
+        </div>
+        <button class="icon-btn" onclick="closeModal('detail-modal')" aria-label="Chiudi">✕</button>
+      </div>
+
+      <div class="barcode-stage">
+        <div id="barcode-render-area"></div>
+        <div class="barcode-number" id="detail-code"></div>
+      </div>
+
+      <div class="points-panel">
+        <div class="points-header">
+          <div>
+            <div style="font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase;">Saldo punti</div>
+            <div class="points-big" id="detail-points">0</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase;">Obiettivo</div>
+            <div style="font-size:16px;font-weight:700;" id="detail-goal">1000</div>
+          </div>
+        </div>
+        <div class="points-bar-bg" style="background:rgba(148,163,184,0.22);height:8px;">
+          <div class="points-bar-fill" id="detail-progress" style="background:var(--accent);"></div>
+        </div>
+        <div class="points-actions">
+          <button class="pts-btn plus" onclick="adjustPoints(10)">+10</button>
+          <button class="pts-btn plus" onclick="adjustPoints(50)">+50</button>
+          <button class="pts-btn plus" onclick="adjustPoints(100)">+100</button>
+          <button class="pts-btn minus" onclick="adjustPoints(-10)">-10</button>
+          <button class="pts-btn minus" onclick="adjustPoints(-50)">-50</button>
+          <button class="pts-btn" onclick="setPointsCustom()">Imposta</button>
+        </div>
+      </div>
+
+      <div id="detail-notes-wrap" style="font-size:13px;color:var(--text-muted);background:var(--surface-elevated);padding:10px 12px;border-radius:12px;margin-bottom:14px;display:none;"></div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+        <button class="btn btn-secondary" onclick="copyCurrentCode()">Copia</button>
+        <button class="btn btn-primary" onclick="editCurrentCard()">Modifica</button>
+        <button class="btn btn-danger" onclick="deleteCurrentCard()">Elimina</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Camera Scanner -->
+  <div class="modal-backdrop" id="scanner-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Scansiona Codice</h2>
+        <button class="icon-btn" onclick="closeScannerModal()" aria-label="Chiudi">✕</button>
+      </div>
+
+      <div id="scanner-reader"></div>
+
+      <div class="scanner-note">
+        <strong>Nota su file locale:</strong> se il browser dello smartphone blocca la fotocamera live aprendo il file da memoria interna (<code>file://</code>), usa il pulsante qui sotto per scattare o scegliere una foto del codice a barre.
+      </div>
+
+      <input type="file" id="scanner-file-input" accept="image/*" capture="environment" hidden />
+      <button class="btn btn-primary btn-full" onclick="document.getElementById('scanner-file-input').click()">
+        Scatta o carica foto del barcode
+      </button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'cardwallet_cards_v1';
+    const THEME_KEY = 'cardwallet_theme_v1';
+
+    const COLORS = [
+      '#e11d48', '#dc2626', '#ea580c', '#d97706',
+      '#16a34a', '#0d9488', '#0284c7', '#2563eb',
+      '#4f46e5', '#7c3aed', '#db2777', '#334155'
+    ];
+
+    const PRESETS = [
+      { name: 'Coop', category: 'Supermercato', color: '#dc2626' },
+      { name: 'MD', category: 'Supermercato', color: '#eab308' },
+      { name: 'Decathlon', category: 'Sport', color: '#0284c7' },
+      { name: 'Esselunga', category: 'Supermercato', color: '#e11d48' },
+      { name: 'Conad', category: 'Supermercato', color: '#ea580c' },
+      { name: 'IKEA', category: 'Casa', color: '#2563eb' },
+      { name: 'Lidl', category: 'Supermercato', color: '#1d4ed8' }
+    ];
+
+    let cards = [];
+    let currentFilter = 'all';
+    let selectedColor = COLORS[6];
+    let activeCardId = null;
+    let html5QrScanner = null;
+
+    // Init
+    document.addEventListener('DOMContentLoaded', () => {
+      loadTheme();
+      loadCards();
+      renderPresets();
+      renderColorPalette();
+      bindEvents();
+      renderCards();
+    });
+
+    function loadTheme() {
+      const saved = localStorage.getItem(THEME_KEY) || 'dark';
+      document.documentElement.setAttribute('data-theme', saved);
+    }
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme');
+      const next = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem(THEME_KEY, next);
+    }
+
+    function loadCards() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        cards = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(cards)) cards = [];
+      } catch (e) {
+        cards = [];
+      }
+    }
+
+    function saveCards() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function bindEvents() {
+      document.getElementById('btn-theme').addEventListener('click', toggleTheme);
+      document.getElementById('btn-export').addEventListener('click', exportBackup);
+      document.getElementById('btn-import').addEventListener('click', () => {
+        document.getElementById('import-file-input').click();
+      });
+      document.getElementById('import-file-input').addEventListener('change', importBackup);
+
+      document.getElementById('search-input').addEventListener('input', renderCards);
+      document.querySelectorAll('#filter-pills .pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#filter-pills .pill').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          currentFilter = btn.dataset.filter;
+          renderCards();
+        });
+      });
+
+      document.getElementById('card-form').addEventListener('submit', handleFormSubmit);
+      document.getElementById('scanner-file-input').addEventListener('change', handleScannerFile);
+
+      // Close modal on backdrop tap
+      document.querySelectorAll('.modal-backdrop').forEach(bd => {
+        bd.addEventListener('click', (e) => {
+          if (e.target === bd) {
+            if (bd.id === 'scanner-modal') closeScannerModal();
+            else bd.classList.remove('open');
+          }
+        });
+      });
+    }
+
+    function renderPresets() {
+      const wrap = document.getElementById('preset-chips');
+      wrap.innerHTML = '';
+      PRESETS.forEach(p => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'preset-chip';
+        b.textContent = p.name;
+        b.style.borderLeft = `4px solid ${p.color}`;
+        b.onclick = () => {
+          document.getElementById('card-name').value = p.name;
+          document.getElementById('card-category').value = p.category;
+          selectedColor = p.color;
+          renderColorPalette();
+        };
+        wrap.appendChild(b);
+      });
+    }
+
+    function renderColorPalette() {
+      const wrap = document.getElementById('color-palette');
+      wrap.innerHTML = '';
+      COLORS.forEach(c => {
+        const s = document.createElement('button');
+        s.type = 'button';
+        s.className = 'color-swatch' + (selectedColor === c ? ' selected' : '');
+        s.style.background = c;
+        s.onclick = () => {
+          selectedColor = c;
+          renderColorPalette();
+        };
+        wrap.appendChild(s);
+      });
+    }
+
+    function renderCards() {
+      const grid = document.getElementById('cards-grid');
+      const empty = document.getElementById('empty-state');
+      const controls = document.getElementById('controls-bar');
+      const countLabel = document.getElementById('card-count-label');
+
+      countLabel.textContent = `${cards.length} ${cards.length === 1 ? 'carta salvata' : 'carte salvate'}`;
+
+      if (cards.length === 0) {
+        grid.innerHTML = '';
+        empty.style.display = 'block';
+        controls.style.display = 'none';
+        return;
+      }
+
+      controls.style.display = 'flex';
+      empty.style.display = 'none';
+
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const filtered = cards.filter(c => {
+        const matchFilter =
+          currentFilter === 'all' ||
+          (currentFilter === 'fav' && c.favorite) ||
+          c.category === currentFilter;
+        const matchSearch =
+          !q ||
+          c.name.toLowerCase().includes(q) ||
+          c.category.toLowerCase().includes(q) ||
+          (c.notes || '').toLowerCase().includes(q) ||
+          c.code.toLowerCase().includes(q);
+        return matchFilter && matchSearch;
+      });
+
+      // Favorites first
+      filtered.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0));
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:32px 0;">Nessuna carta corrisponde alla ricerca.</div>';
+        return;
+      }
+
+      grid.innerHTML = filtered.map(c => {
+        const pct = c.goal > 0 ? Math.min(100, Math.round((c.points / c.goal) * 100)) : 0;
+        const bg = `linear-gradient(135deg, ${c.color}, ${adjustHex(c.color, -28)})`;
+        return `
+          <div class="loyalty-card" style="background:${bg};" onclick="openDetailModal('${c.id}')">
+            <div class="card-top">
+              <div>
+                <h3 class="card-name">${escapeHtml(c.name)}</h3>
+                <div class="card-category">${escapeHtml(c.category)}</div>
+              </div>
+              <button class="fav-btn ${c.favorite ? 'is-fav' : ''}" onclick="toggleFavorite(event, '${c.id}')" aria-label="Preferita">
+                ${c.favorite ? '★' : '☆'}
+              </button>
+            </div>
+            <div class="card-bottom">
+              <div class="card-code-preview">${escapeHtml(formatCodeMask(c.code))}</div>
+              <div class="card-points-row">
+                <span>${c.points} pt</span>
+                <span>${c.goal > 0 ? `Obiettivo: ${c.goal} (${pct}%)` : ''}</span>
+              </div>
+              <div class="points-bar-bg">
+                <div class="points-bar-fill" style="width:${pct}%"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleFavorite(e, id) {
+      e.stopPropagation();
+      const card = cards.find(c => c.id === id);
+      if (!card) return;
+      card.favorite = !card.favorite;
+      saveCards();
+      renderCards();
+    }
+
+    function openFormModal(editCard = null) {
+      document.getElementById('form-modal-title').textContent = editCard ? 'Modifica Carta' : 'Nuova Carta Fedeltà';
+      document.getElementById('card-id').value = editCard ? editCard.id : '';
+      document.getElementById('card-name').value = editCard ? editCard.name : '';
+      document.getElementById('card-code').value = editCard ? editCard.code : '';
+      document.getElementById('card-format').value = editCard ? editCard.format : 'CODE128';
+      document.getElementById('card-category').value = editCard ? editCard.category : 'Supermercato';
+      document.getElementById('card-points').value = editCard ? editCard.points : 0;
+      document.getElementById('card-goal').value = editCard ? editCard.goal : 1000;
+      document.getElementById('card-notes').value = editCard ? (editCard.notes || '') : '';
+      selectedColor = editCard ? editCard.color : COLORS[6];
+      renderColorPalette();
+      document.getElementById('form-modal').classList.add('open');
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('card-id').value;
+      const name = document.getElementById('card-name').value.trim();
+      const code = document.getElementById('card-code').value.trim();
+      const format = document.getElementById('card-format').value;
+      const category = document.getElementById('card-category').value;
+      const points = Math.max(0, parseInt(document.getElementById('card-points').value, 10) || 0);
+      const goal = Math.max(0, parseInt(document.getElementById('card-goal').value, 10) || 0);
+      const notes = document.getElementById('card-notes').value.trim();
+
+      if (!name || !code) return;
+
+      if (id) {
+        const idx = cards.findIndex(c => c.id === id);
+        if (idx !== -1) {
+          cards[idx] = { ...cards[idx], name, code, format, category, points, goal, notes, color: selectedColor };
+          showToast('Carta aggiornata');
+        }
+      } else {
+        cards.push({
+          id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name, code, format, category, points, goal, notes,
+          color: selectedColor,
+          favorite: false,
+          createdAt: Date.now()
+        });
+        showToast('Carta salvata');
+      }
+
+      saveCards();
+      renderCards();
+      closeModal('form-modal');
+    }
+
+    function openDetailModal(id) {
+      const card = cards.find(c => c.id === id);
+      if (!card) return;
+      activeCardId = id;
+
+      document.getElementById('detail-name').textContent = card.name;
+      document.getElementById('detail-category').textContent = card.category;
+      document.getElementById('detail-code').textContent = card.code;
+      document.getElementById('detail-points').textContent = `${card.points} pt`;
+      document.getElementById('detail-goal').textContent = `${card.goal} pt`;
+
+      const pct = card.goal > 0 ? Math.min(100, Math.round((card.points / card.goal) * 100)) : 0;
+      document.getElementById('detail-progress').style.width = `${pct}%`;
+
+      const notesEl = document.getElementById('detail-notes-wrap');
+      if (card.notes) {
+        notesEl.textContent = card.notes;
+        notesEl.style.display = 'block';
+      } else {
+        notesEl.style.display = 'none';
+      }
+
+      renderBarcode(card.code, card.format);
+      document.getElementById('detail-modal').classList.add('open');
+    }
+
+    function renderBarcode(code, format) {
+      const area = document.getElementById('barcode-render-area');
+      area.innerHTML = '';
+
+      if (format === 'QR') {
+        const div = document.createElement('div');
+        div.className = 'qrcode-box';
+        area.appendChild(div);
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(div, { text: code, width: 190, height: 190, colorDark: '#0f172a', colorLight: '#ffffff' });
+        } else {
+          div.textContent = 'Libreria QR non disponibile offline.';
+        }
+        return;
+      }
+
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      area.appendChild(svg);
+      if (typeof JsBarcode !== 'undefined') {
+        try {
+          JsBarcode(svg, code, {
+            format: format,
+            lineColor: '#0f172a',
+            background: '#ffffff',
+            width: 2.2,
+            height: 92,
+            displayValue: false,
+            margin: 6
+          });
+        } catch (err) {
+          // Fallback automatico a CODE128 se EAN non valido
+          JsBarcode(svg, code, {
+            format: 'CODE128',
+            lineColor: '#0f172a',
+            background: '#ffffff',
+            width: 2,
+            height: 92,
+            displayValue: false,
+            margin: 6
+          });
+        }
+      } else {
+        area.innerHTML = '<div style="font-size:13px;color:#475569;">Connessione assente: impossibile disegnare la grafica del barcode (numero visibile sotto).</div>';
+      }
+    }
+
+    function adjustPoints(delta) {
+      const card = cards.find(c => c.id === activeCardId);
+      if (!card) return;
+      card.points = Math.max(0, (card.points || 0) + delta);
+      saveCards();
+      renderCards();
+      openDetailModal(activeCardId);
+    }
+
+    function setPointsCustom() {
+      const card = cards.find(c => c.id === activeCardId);
+      if (!card) return;
+      const val = prompt('Inserisci il nuovo saldo punti:', card.points);
+      if (val === null) return;
+      const num = parseInt(val, 10);
+      if (!isNaN(num) && num >= 0) {
+        card.points = num;
+        saveCards();
+        renderCards();
+        openDetailModal(activeCardId);
+      }
+    }
+
+    function copyCurrentCode() {
+      const card = cards.find(c => c.id === activeCardId);
+      if (!card) return;
+      navigator.clipboard?.writeText(card.code).then(() => {
+        showToast('Codice copiato negli appunti');
+      }).catch(() => showToast('Copia non riuscita'));
+    }
+
+    function editCurrentCard() {
+      const card = cards.find(c => c.id === activeCardId);
+      if (!card) return;
+      closeModal('detail-modal');
+      openFormModal(card);
+    }
+
+    function deleteCurrentCard() {
+      const card = cards.find(c => c.id === activeCardId);
+      if (!card) return;
+      if (!confirm(`Vuoi eliminare la carta "${card.name}"?`)) return;
+      cards = cards.filter(c => c.id !== activeCardId);
+      saveCards();
+      renderCards();
+      closeModal('detail-modal');
+      showToast('Carta eliminata');
+    }
+
+    // Scanner
+    function openScannerModal() {
+      document.getElementById('scanner-modal').classList.add('open');
+      if (typeof Html5Qrcode === 'undefined') {
+        document.getElementById('scanner-reader').innerHTML =
+          '<div style="color:#fff;padding:24px;text-align:center;font-size:13px;">Libreria scanner non caricata (serve connessione internet al primo avvio).</div>';
+        return;
+      }
+
+      if (!html5QrScanner) {
+        html5QrScanner = new Html5Qrcode('scanner-reader');
+      }
+
+      html5QrScanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 250, height: 150 } },
+        (decodedText) => {
+          document.getElementById('card-code').value = decodedText;
+          showToast('Codice letto: ' + decodedText);
+          closeScannerModal();
+        },
+        () => {}
+      ).catch(() => {
+        document.getElementById('scanner-reader').innerHTML =
+          '<div style="color:#fff;padding:24px;text-align:center;font-size:13px;">Fotocamera live non disponibile qui. Usa il pulsante sotto per scattare una foto del barcode.</div>';
+      });
+    }
+
+    function closeScannerModal() {
+      if (html5QrScanner && html5QrScanner.isScanning) {
+        html5QrScanner.stop().catch(() => {});
+      }
+      document.getElementById('scanner-modal').classList.remove('open');
+    }
+
+    function handleScannerFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (!html5QrScanner && typeof Html5Qrcode !== 'undefined') {
+        html5QrScanner = new Html5Qrcode('scanner-reader');
+      }
+      if (!html5QrScanner) return;
+
+      html5QrScanner.scanFile(file, true)
+        .then(decodedText => {
+          document.getElementById('card-code').value = decodedText;
+          showToast('Codice letto da foto: ' + decodedText);
+          closeScannerModal();
+        })
+        .catch(() => {
+          showToast('Nessun codice trovato nella foto, riprova');
+        })
+        .finally(() => { e.target.value = ''; });
+    }
+
+    // Export / Import
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(cards, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cardwallet-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON esportato');
+    }
+
+    function importBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed)) throw new Error();
+          cards = parsed;
+          saveCards();
+          renderCards();
+          showToast(`Importate ${cards.length} carte`);
+        } catch {
+          showToast('File JSON non valido');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function formatCodeMask(code) {
+      if (code.length <= 8) return code;
+      return code.replace(/(.{4})/g, '$1 ').trim();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function adjustHex(hex, amount) {
+      const num = parseInt(hex.replace('#', ''), 16);
+      const r = Math.max(0, Math.min(255, (num >> 16) + amount));
+      const g = Math.max(0, Math.min(255, ((num >> 8) & 0x00FF) + amount));
+      const b = Math.max(0, Math.min(255, (num & 0x0000FF) + amount));
+      return '#' + (0x1000000 + (r << 16) + (g << 8) + b).toString(16).slice(1);
+    }
+  </script>
+</body>
+</html>
